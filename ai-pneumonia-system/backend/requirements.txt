@@ -1,0 +1,12 @@
+fastapi[all]
+uvicorn
+firebase-admin
+python-multipart
+torch
+torchvision
+numpy
+pillow
+pandas
+scikit-learn
+boto3
+opencv-python-headless

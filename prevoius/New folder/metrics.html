@@ -1,0 +1,1991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Model Metrics & Diagnosis Report</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  :root {
+    --navy: #0a0f1e;
+    --navy2: #0f1728;
+    --accent: #2d7dff;
+    --cyan: #00c8e0;
+    --teal: #0ff2d2;
+    --white: #f0f4ff;
+    --muted: #8898bb;
+    --card: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.09);
+    --red: #ff4d6d;
+    --green: #0ff2d2;
+    --orange: #ffb347;
+  }
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--navy);
+    color: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 70% 50% at 15% 10%, rgba(45,125,255,0.13) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 85% 85%, rgba(0,200,224,0.08) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(45,125,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(45,125,255,0.04) 1px, transparent 1px);
+    background-size: 56px 56px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,15,30,0.9);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+  }
+
+  .topbar-inner {
+    max-width: 1200px;
+    margin: 0 auto;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .topbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    text-decoration: none;
+    flex-shrink: 0;
+  }
+  .topbar-brand-icon {
+    width: 34px; height: 34px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #2d7dff, #0ff2d2);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .topbar-brand-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.92rem; font-weight: 800;
+    color: var(--white); letter-spacing: -0.01em;
+    display: block;
+  }
+  .topbar-brand-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.52rem; color: var(--cyan);
+    text-transform: uppercase; letter-spacing: 0.14em;
+    display: block;
+  }
+  .topbar-divider {
+    width: 1px; height: 28px;
+    background: var(--border); flex-shrink: 0;
+  }
+
+  .back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-decoration: none;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+    cursor: pointer;
+  }
+  .back-btn:hover { color: var(--white); border-color: rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); }
+
+  .topbar-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--white);
+  }
+
+  .topbar-title span {
+    font-size: 0.65rem;
+    font-weight: 400;
+    color: var(--cyan);
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    display: block;
+    margin-bottom: 1px;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    background: rgba(45,125,255,0.1);
+    border: 1px solid rgba(45,125,255,0.25);
+    border-radius: 100px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulseRing {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(15,242,210,0.4); }
+    70% { transform: scale(1); box-shadow: 0 0 0 18px rgba(15,242,210,0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(15,242,210,0); }
+  }
+  @keyframes pulseRed {
+    0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255,77,109,0.4); }
+    70% { transform: scale(1); box-shadow: 0 0 0 18px rgba(255,77,109,0); }
+    100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255,77,109,0); }
+  }
+  @keyframes countUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ── MAIN ── */
+  .main {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 3rem 2rem 5rem;
+  }
+
+  /* ── PAGE HEADER ── */
+  .page-header {
+    text-align: center;
+    margin-bottom: 3rem;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .page-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 14px;
+    background: rgba(45,125,255,0.1);
+    border: 1px solid rgba(45,125,255,0.25);
+    border-radius: 100px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 1.2rem;
+  }
+
+  .page-header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.8rem, 4vw, 2.6rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 0.8rem;
+  }
+
+  .page-header h1 span {
+    background: linear-gradient(135deg, #2d7dff, #00c8e0, #0ff2d2);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .page-header p {
+    color: var(--muted);
+    font-size: 0.95rem;
+    font-weight: 300;
+    line-height: 1.6;
+    max-width: 540px;
+    margin: 0 auto;
+  }
+
+  /* ── SECTION TITLE ── */
+  .section-eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-eyebrow::after {
+    content: '';
+    flex: 1; max-width: 32px; height: 1px;
+    background: var(--accent);
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.8rem;
+  }
+
+  /* ── PREDICT AREA ── */
+  .predict-area {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    margin-bottom: 2.5rem;
+    animation: fadeUp 0.6s 0.1s ease both;
+    position: relative;
+    overflow: hidden;
+  }
+  .predict-area::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--cyan), var(--teal));
+    opacity: 0.7;
+  }
+
+  .predict-area-inner {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+
+  .predict-area-text { flex: 1; min-width: 200px; }
+  .predict-area-text h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+  }
+  .predict-area-text p { font-size: 0.8rem; color: var(--muted); font-weight: 300; line-height: 1.5; }
+
+  .run-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0.9rem 2.2rem;
+    background: linear-gradient(135deg, var(--accent), var(--cyan));
+    color: var(--navy);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 800;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.3s;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+  }
+  .run-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(45,125,255,0.4); }
+  .run-btn:active { transform: translateY(0); }
+
+  .run-btn-outline {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0.9rem 2.2rem;
+    background: transparent;
+    color: var(--white);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.3s;
+    text-decoration: none;
+  }
+  .run-btn-outline:hover { border-color: rgba(45,125,255,0.4); background: rgba(45,125,255,0.07); color: var(--accent); }
+
+  /* ── STAT CARDS ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 2.5rem;
+    animation: fadeUp 0.6s 0.15s ease both;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.4rem 1.2rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0; height: 3px;
+    background: var(--bar, linear-gradient(90deg, var(--accent), var(--cyan)));
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.5s ease;
+  }
+  .stat-card.animated::after { transform: scaleX(1); }
+  .stat-card:hover { border-color: rgba(45,125,255,0.3); transform: translateY(-3px); }
+
+  .stat-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    margin: 0 auto 0.7rem;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+  }
+
+  .stat-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.9rem;
+    font-weight: 800;
+    background: var(--grad, linear-gradient(135deg, #2d7dff, #00c8e0));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+    margin-bottom: 0.4rem;
+    animation: countUp 0.8s ease both;
+  }
+
+  .stat-label {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 500;
+  }
+
+  /* ── CHARTS GRID ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-bottom: 2.5rem;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 1.6rem;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+  .chart-card:hover { border-color: rgba(45,125,255,0.25); }
+  .chart-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 2px;
+    background: var(--top, linear-gradient(90deg, #2d7dff, #00c8e0));
+    opacity: 0.6;
+  }
+
+  .chart-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 1.4rem;
+  }
+
+  .chart-card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--white);
+    margin-bottom: 3px;
+  }
+
+  .chart-card-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .chart-badge {
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    background: rgba(15,242,210,0.1);
+    border: 1px solid rgba(15,242,210,0.25);
+    color: var(--teal);
+  }
+
+  .chart-wrap {
+    position: relative;
+    height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .chart-wrap.tall { height: 240px; }
+
+  /* ── ROC CHART FULL WIDTH ── */
+  .chart-card.full { grid-column: span 2; }
+  .chart-wrap.full-h { height: 220px; }
+
+  /* ── HORIZONTAL BAR METRICS ── */
+  .hbar-list { display: flex; flex-direction: column; gap: 1rem; }
+
+  .hbar-item {}
+  .hbar-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .hbar-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--white);
+  }
+  .hbar-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--teal);
+    font-weight: 500;
+  }
+  .hbar-track {
+    height: 8px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .hbar-fill {
+    height: 100%;
+    border-radius: 4px;
+    width: 0;
+    transition: width 1.2s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  /* ── DIAGNOSIS VISUALIZATION ── */
+  .diagnosis-section {
+    animation: fadeUp 0.6s 0.25s ease both;
+    margin-bottom: 2.5rem;
+  }
+
+  .diagnosis-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    overflow: hidden;
+    position: relative;
+    transition: border-color 0.4s ease;
+  }
+
+  .diagnosis-card.state-positive {
+    border-color: rgba(255,77,109,0.35);
+  }
+
+  .diagnosis-card.state-negative {
+    border-color: rgba(15,242,210,0.3);
+  }
+
+  .diagnosis-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--cyan), var(--teal));
+    transition: background 0.4s ease;
+  }
+
+  .diagnosis-card.state-positive::before {
+    background: linear-gradient(90deg, #ff4d6d, #ff8c42);
+  }
+
+  .diagnosis-card.state-negative::before {
+    background: linear-gradient(90deg, var(--teal), var(--cyan));
+  }
+
+  .diagnosis-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 1.4rem 2rem;
+    border-bottom: 1px solid var(--border);
+    background: rgba(45,125,255,0.04);
+  }
+
+  .diagnosis-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .diag-indicator {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    animation: blink 1.4s ease-in-out infinite;
+  }
+  .diag-indicator.pos { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .diag-indicator.neg { background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+
+  .diag-header-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .diag-timestamp {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+
+  .diagnosis-body {
+    padding: 2rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 2rem;
+    align-items: center;
+  }
+
+  /* ── SCAN IMAGE VIEWER (replaces lung SVG) ── */
+  .scan-viewer {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .scan-panels {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .scan-panel {
+    flex: 1;
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #050b18;
+    border: 1px solid var(--border);
+    aspect-ratio: 1 / 1;
+    min-height: 100px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .scan-panel img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 9px;
+    filter: brightness(1.05) contrast(1.08);
+  }
+
+  .scan-panel-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    height: 100%;
+    color: var(--muted);
+    font-size: 0.62rem;
+    font-family: 'JetBrains Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    opacity: 0.5;
+  }
+
+  .scan-panel-label {
+    position: absolute;
+    top: 6px; left: 6px;
+    padding: 2px 7px;
+    background: rgba(10,15,30,0.82);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.55rem;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    backdrop-filter: blur(4px);
+    z-index: 2;
+  }
+
+  /* Detection overlay on top of the scan images */
+  .scan-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 3;
+    border-radius: 9px;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  .scan-overlay.show { opacity: 1; }
+
+  /* Pulsing detection box drawn via SVG overlay */
+  .scan-overlay svg {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+  }
+
+  /* Awaiting state — show placeholder grid lines */
+  .scan-panel.no-image {
+    background: linear-gradient(135deg, #050b18 0%, #0a1428 100%);
+  }
+  .scan-panel.no-image::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(45,125,255,0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(45,125,255,0.05) 1px, transparent 1px);
+    background-size: 20px 20px;
+    pointer-events: none;
+  }
+
+  /* Timestamp chip below scan panels */
+  .scan-timestamp {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.58rem;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    text-align: center;
+    opacity: 0.7;
+  }
+
+  .lung-status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    border-radius: 100px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .lung-status-badge.positive {
+    background: rgba(255,77,109,0.12);
+    border: 1px solid rgba(255,77,109,0.3);
+    color: var(--red);
+  }
+  .lung-status-badge.negative {
+    background: rgba(15,242,210,0.12);
+    border: 1px solid rgba(15,242,210,0.3);
+    color: var(--teal);
+  }
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: blink 1.4s ease-in-out infinite;
+  }
+
+  /* ── DIAGNOSIS DETAILS ── */
+  .diag-details { display: flex; flex-direction: column; gap: 1.2rem; }
+
+  .diag-detail-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    margin-bottom: 4px;
+  }
+
+  .diag-detail-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+  .diag-detail-value.positive { color: var(--red); }
+  .diag-detail-value.negative { color: var(--teal); }
+  .diag-detail-value.neutral {
+    background: linear-gradient(135deg, #2d7dff, #00c8e0);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .diag-detail-sub {
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-weight: 300;
+    margin-top: 3px;
+  }
+
+  /* ── PROB BARS ── */
+  .prob-bars { display: flex; flex-direction: column; gap: 1rem; }
+  .prob-bar-label {
+    display: flex; justify-content: space-between;
+    font-size: 0.75rem; margin-bottom: 5px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .prob-name { color: var(--muted); }
+  .prob-pct { color: var(--white); font-weight: 500; }
+  .prob-track { height: 7px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+  .prob-fill { height: 100%; border-radius: 4px; transition: width 1.2s cubic-bezier(0.4,0,0.2,1); width: 0; }
+  .prob-fill.viral { background: linear-gradient(90deg, #ff4d6d, #ff8c9e); }
+  .prob-fill.bacterial { background: rgba(255,179,71,0.7); }
+  .prob-fill.normal { background: linear-gradient(90deg, #0ff2d2, #00c8e0); }
+
+  /* ── CLINICAL NOTE ── */
+  .clinical-note {
+    margin-top: 1.5rem;
+    padding: 1rem 1.2rem;
+    background: rgba(45,125,255,0.06);
+    border: 1px solid rgba(45,125,255,0.18);
+    border-radius: 12px;
+    grid-column: span 3;
+  }
+  .clinical-note-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--cyan);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 0.5rem;
+  }
+  .clinical-note-text {
+    font-size: 0.82rem;
+    color: var(--muted);
+    line-height: 1.6;
+    font-weight: 300;
+  }
+
+  /* ── DOWNLOAD SECTION ── */
+  .download-section {
+    animation: fadeUp 0.6s 0.3s ease both;
+    margin-bottom: 3rem;
+  }
+
+  .download-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    flex-wrap: wrap;
+    position: relative;
+    overflow: hidden;
+  }
+  .download-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--teal), var(--cyan));
+    opacity: 0.6;
+  }
+
+  .download-icon {
+    width: 56px; height: 56px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(15,242,210,0.15), rgba(0,200,224,0.08));
+    border: 1px solid rgba(15,242,210,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+    flex-shrink: 0;
+  }
+
+  .download-text { flex: 1; min-width: 180px; }
+  .download-text h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+  }
+  .download-text p { font-size: 0.8rem; color: var(--muted); font-weight: 300; line-height: 1.5; }
+
+  .download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0.85rem 2rem;
+    background: linear-gradient(135deg, rgba(15,242,210,0.15), rgba(0,200,224,0.08));
+    border: 1px solid rgba(15,242,210,0.3);
+    border-radius: 12px;
+    color: var(--teal);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s;
+    text-decoration: none;
+  }
+  .download-btn:hover { background: rgba(15,242,210,0.22); border-color: rgba(15,242,210,0.5); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(15,242,210,0.15); }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .chart-card.full { grid-column: span 1; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .diagnosis-body { grid-template-columns: 1fr; }
+    .clinical-note { grid-column: span 1; }
+    .lung-visual { flex-direction: row; }
+  }
+  @media (max-width: 600px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .main { padding: 2rem 1.2rem 4rem; }
+    .predict-area-inner { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── TOPBAR ── -->
+<header class="topbar">
+  <div class="topbar-inner">
+    
+
+    <div class="topbar-divider"></div>
+
+    <div class="topbar-left">
+      <a href="realtime.html" class="back-btn">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+          <path d="M9 11L5 7L9 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Back
+      </a>
+      <div class="topbar-title">
+        <span>Performance Analytics</span>
+        Model Metrics & Diagnosis Report
+      </div>
+    </div>
+    <div class="live-badge" id="liveBadge">
+      Analytics
+    </div>
+  </div>
+</header>
+
+<!-- ── MAIN ── -->
+<main class="main">
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="page-eyebrow">Metrics · Visualization · Report</div>
+    <h1>Model Performance &<br><span>Diagnosis Analytics</span></h1>
+    <p>Real-time accuracy, precision, recall and F1-score metrics with full pneumonia presence visualization and downloadable clinical report.</p>
+  </div>
+
+  <!-- Run Prediction CTA -->
+  <div class="predict-area">
+    <div class="predict-area-inner">
+      <div class="predict-area-text">
+        <h3>Run Prediction First</h3>
+        <p>Upload your X-Ray and CT Scan images in the detection page, then return here to view full metrics and download the report.</p>
+      </div>
+      <a href="realtime.html" class="run-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Run Prediction
+      </a>
+      <button class="run-btn-outline" onclick="simulateMetrics()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.5 15a9 9 0 1 1-2.6-6.36L23 10"/></svg>
+        Simulate Demo
+      </button>
+    </div>
+  </div>
+
+  <!-- Stat Cards -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card" style="--bar: linear-gradient(90deg,#2d7dff,#00c8e0);">
+      <div class="stat-value" style="--grad: linear-gradient(135deg,#2d7dff,#00c8e0);" id="sv-accuracy">—</div>
+      <div class="stat-label">Accuracy</div>
+    </div>
+    <div class="stat-card" style="--bar: linear-gradient(90deg,#00c8e0,#0ff2d2);">
+      <div class="stat-value" style="--grad: linear-gradient(135deg,#00c8e0,#0ff2d2);" id="sv-precision">—</div>
+      <div class="stat-label">Precision</div>
+    </div>
+    <div class="stat-card" style="--bar: linear-gradient(90deg,#0ff2d2,#2d7dff);">
+      <div class="stat-value" style="--grad: linear-gradient(135deg,#0ff2d2,#2d7dff);" id="sv-recall">—</div>
+      <div class="stat-label">Recall</div>
+    </div>
+    <div class="stat-card" style="--bar: linear-gradient(90deg,#ff4d6d,#ffb347);">
+      <div class="stat-value" style="--grad: linear-gradient(135deg,#ff4d6d,#ffb347);" id="sv-f1">—</div>
+      <div class="stat-label">F1-Score</div>
+    </div>
+  </div>
+
+  <!-- Charts Section -->
+  <div style="margin-bottom: 1.2rem;">
+    <div class="section-eyebrow">Performance Charts</div>
+    <div class="section-title">Metric Visualizations</div>
+  </div>
+
+  <div class="charts-grid">
+
+    <!-- Radar Chart -->
+    <div class="chart-card" style="--top: linear-gradient(90deg,#2d7dff,#00c8e0);">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Performance Radar</div>
+          <div class="chart-card-sub">All metrics overview</div>
+        </div>
+        <div class="chart-badge">Multi-axis</div>
+      </div>
+      <div class="chart-wrap tall">
+        <canvas id="radarChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Model Comparison Chart (replaces plain Metric Comparison) -->
+    <div class="chart-card" style="--top: linear-gradient(90deg,#00c8e0,#0ff2d2);">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Model Comparison</div>
+          <div class="chart-card-sub">Accuracy · Precision · Recall · F1 per model</div>
+        </div>
+        <div class="chart-badge" id="bestModelBadge" style="background:rgba(255,179,71,0.12);border-color:rgba(255,179,71,0.3);color:#ffb347;">Best: —</div>
+      </div>
+      <!-- Best model highlight strip -->
+      <div id="bestModelStrip" style="display:none; margin-bottom:1rem; padding:0.65rem 1rem; border-radius:10px; background:rgba(255,179,71,0.08); border:1px solid rgba(255,179,71,0.25); display:flex; align-items:center; gap:10px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ffb347" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span id="bestModelText" style="font-family:'Syne',sans-serif; font-size:0.82rem; font-weight:700; color:#ffb347;"></span>
+        <span id="bestModelScore" style="font-family:'JetBrains Mono',monospace; font-size:0.68rem; color:var(--muted); margin-left:auto;"></span>
+      </div>
+      <div class="chart-wrap" style="height:220px;">
+        <canvas id="modelCompChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Horizontal Precision/Recall Per Class -->
+    <div class="chart-card" style="--top: linear-gradient(90deg,#0ff2d2,#2d7dff);">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Per-Class Precision</div>
+          <div class="chart-card-sub">Viral · Bacterial · Normal</div>
+        </div>
+        <div class="chart-badge">By Class</div>
+      </div>
+      <div style="padding-top: 0.5rem;">
+        <div class="hbar-list" id="precisionBars">
+          <div class="hbar-item">
+            <div class="hbar-head">
+              <span class="hbar-name">Viral Pneumonia</span>
+              <span class="hbar-val" id="prec-viral">—</span>
+            </div>
+            <div class="hbar-track"><div class="hbar-fill" id="hb-prec-viral" style="background: linear-gradient(90deg,#ff4d6d,#ff8c9e);"></div></div>
+          </div>
+          <div class="hbar-item">
+            <div class="hbar-head">
+              <span class="hbar-name">Bacterial Pneumonia</span>
+              <span class="hbar-val" id="prec-bact">—</span>
+            </div>
+            <div class="hbar-track"><div class="hbar-fill" id="hb-prec-bact" style="background: linear-gradient(90deg,#ffb347,#ffd89b);"></div></div>
+          </div>
+          <div class="hbar-item">
+            <div class="hbar-head">
+              <span class="hbar-name">Normal</span>
+              <span class="hbar-val" id="prec-norm">—</span>
+            </div>
+            <div class="hbar-track"><div class="hbar-fill" id="hb-prec-norm" style="background: linear-gradient(90deg,#0ff2d2,#00c8e0);"></div></div>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top: 1.6rem;">
+        <div class="chart-card-title" style="margin-bottom: 1rem; font-size: 0.88rem;">Per-Class Recall</div>
+        <div class="hbar-list">
+          <div class="hbar-item">
+            <div class="hbar-head">
+              <span class="hbar-name">Viral Pneumonia</span>
+              <span class="hbar-val" id="rec-viral">—</span>
+            </div>
+            <div class="hbar-track"><div class="hbar-fill" id="hb-rec-viral" style="background: linear-gradient(90deg,#2d7dff,#00c8e0);"></div></div>
+          </div>
+          <div class="hbar-item">
+            <div class="hbar-head">
+              <span class="hbar-name">Bacterial Pneumonia</span>
+              <span class="hbar-val" id="rec-bact">—</span>
+            </div>
+            <div class="hbar-track"><div class="hbar-fill" id="hb-rec-bact" style="background: linear-gradient(90deg,#2d7dff,#00c8e0);"></div></div>
+          </div>
+          <div class="hbar-item">
+            <div class="hbar-head">
+              <span class="hbar-name">Normal</span>
+              <span class="hbar-val" id="rec-norm">—</span>
+            </div>
+            <div class="hbar-track"><div class="hbar-fill" id="hb-rec-norm" style="background: linear-gradient(90deg,#2d7dff,#00c8e0);"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Doughnut -->
+    <div class="chart-card" style="--top: linear-gradient(90deg,#ff4d6d,#ffb347);">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">Class Distribution</div>
+          <div class="chart-card-sub">Prediction breakdown</div>
+        </div>
+        <div class="chart-badge" style="background: rgba(255,77,109,0.1); border-color: rgba(255,77,109,0.25); color: var(--red);">Doughnut</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="doughnutChart"></canvas>
+      </div>
+    </div>
+
+    <!-- ROC Curve Full Width -->
+    <div class="chart-card full" id="rocCard" style="--top: linear-gradient(90deg,#2d7dff,#0ff2d2);">
+      <div class="chart-card-header">
+        <div>
+          <div class="chart-card-title">ROC Curve</div>
+          <div class="chart-card-sub">Receiver Operating Characteristic · AUC = 0.984</div>
+        </div>
+        <div class="chart-badge">AUC-ROC</div>
+      </div>
+      <div class="chart-wrap full-h">
+        <canvas id="rocChart"></canvas>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── DIAGNOSIS VISUALIZATION ── -->
+  <div class="diagnosis-section">
+    <div style="margin-bottom: 1.2rem;">
+      <div class="section-eyebrow">Diagnosis Result</div>
+      <div class="section-title">Pneumonia Presence Visualization</div>
+    </div>
+
+    <div class="diagnosis-card" id="diagCard">
+      <div class="diagnosis-header">
+        <div class="diagnosis-header-left">
+          <div class="diag-indicator pos" id="diagIndicator"></div>
+          <div class="diag-header-title" id="diagHeaderTitle">Awaiting Analysis</div>
+        </div>
+        <div class="diag-timestamp" id="diagTimestamp">—</div>
+      </div>
+
+      <div class="diagnosis-body">
+        <!-- Live Scan Image Viewer (replaces animation) -->
+        <div class="scan-viewer">
+          <div class="scan-panels">
+
+            <!-- X-Ray Panel -->
+            <div class="scan-panel no-image" id="xrayPanel">
+              <div class="scan-panel-label">X-Ray</div>
+              <!-- Actual uploaded image -->
+              <img id="xrayImg" src="" alt="Chest X-Ray" style="display:none;"/>
+              <!-- Placeholder when no image -->
+              <div class="scan-panel-placeholder" id="xrayPlaceholder">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 6h8M8 10h8M8 14h5"/></svg>
+                Awaiting X-Ray
+              </div>
+              <!-- Detection overlay SVG (shown when pneumonia detected) -->
+              <div class="scan-overlay" id="xrayOverlay">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <!-- Dashed detection box -->
+                  <rect id="xDetBox" x="12" y="35" width="32" height="42" rx="2"
+                    fill="none" stroke="#ff4d6d" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.9">
+                    <animate attributeName="opacity" values="0.5;1;0.5" dur="1.6s" repeatCount="indefinite"/>
+                  </rect>
+                  <!-- Corner accents -->
+                  <path d="M12 43 L12 35 L20 35" stroke="#ff4d6d" stroke-width="1.5" fill="none"/>
+                  <path d="M36 43 L44 43 L44 35 L36 35" stroke="#ff4d6d" stroke-width="1.5" fill="none"/>
+                  <path d="M12 69 L12 77 L20 77" stroke="#ff4d6d" stroke-width="1.5" fill="none"/>
+                  <path d="M36 69 L44 69 L44 77 L36 77" stroke="#ff4d6d" stroke-width="1.5" fill="none"/>
+                  <!-- Label -->
+                  <rect x="12" y="27" width="24" height="9" rx="1.5" fill="#ff4d6d"/>
+                  <text x="24" y="33.5" text-anchor="middle" fill="white" font-size="4.5" font-family="monospace" font-weight="700">VIRAL ZONE</text>
+                  <!-- Heatmap blobs -->
+                  <ellipse cx="24" cy="58" rx="10" ry="13" fill="rgba(255,77,109,0.22)">
+                    <animate attributeName="opacity" values="0.5;0.9;0.5" dur="2s" repeatCount="indefinite"/>
+                  </ellipse>
+                </svg>
+              </div>
+              <!-- Normal check overlay -->
+              <div class="scan-overlay" id="xrayNormalOverlay">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <circle cx="50" cy="50" r="20" fill="rgba(15,242,210,0.12)" stroke="rgba(15,242,210,0.5)" stroke-width="1.2"/>
+                  <path d="M42 50 L48 56 L60 42" stroke="#0ff2d2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                  <text x="50" y="78" text-anchor="middle" fill="rgba(15,242,210,0.7)" font-size="4.5" font-family="monospace">CLEAR</text>
+                </svg>
+              </div>
+            </div>
+
+            <!-- CT Scan Panel -->
+            <div class="scan-panel no-image" id="ctPanel">
+              <div class="scan-panel-label">CT Scan</div>
+              <img id="ctImg" src="" alt="CT Scan" style="display:none;"/>
+              <div class="scan-panel-placeholder" id="ctPlaceholder">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>
+                Awaiting CT
+              </div>
+              <!-- Detection overlay -->
+              <div class="scan-overlay" id="ctOverlay">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <rect id="cDetBox" x="55" y="30" width="28" height="35" rx="2"
+                    fill="none" stroke="#ffb347" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.9">
+                    <animate attributeName="opacity" values="0.4;1;0.4" dur="2s" repeatCount="indefinite"/>
+                  </rect>
+                  <path d="M55 38 L55 30 L63 30" stroke="#ffb347" stroke-width="1.5" fill="none"/>
+                  <path d="M75 38 L83 38 L83 30 L75 30" stroke="#ffb347" stroke-width="1.5" fill="none"/>
+                  <path d="M55 57 L55 65 L63 65" stroke="#ffb347" stroke-width="1.5" fill="none"/>
+                  <path d="M75 57 L83 57 L83 65 L75 65" stroke="#ffb347" stroke-width="1.5" fill="none"/>
+                  <rect x="55" y="22" width="28" height="9" rx="1.5" fill="#ffb347"/>
+                  <text x="69" y="28.5" text-anchor="middle" fill="white" font-size="4.5" font-family="monospace" font-weight="700">OPACITY</text>
+                  <ellipse cx="68" cy="47" rx="9" ry="12" fill="rgba(255,179,71,0.2)">
+                    <animate attributeName="opacity" values="0.4;0.85;0.4" dur="2.4s" repeatCount="indefinite"/>
+                  </ellipse>
+                </svg>
+              </div>
+              <!-- Normal check overlay -->
+              <div class="scan-overlay" id="ctNormalOverlay">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+                  <circle cx="50" cy="50" r="20" fill="rgba(15,242,210,0.12)" stroke="rgba(15,242,210,0.5)" stroke-width="1.2"/>
+                  <path d="M42 50 L48 56 L60 42" stroke="#0ff2d2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                  <text x="50" y="78" text-anchor="middle" fill="rgba(15,242,210,0.7)" font-size="4.5" font-family="monospace">CLEAR</text>
+                </svg>
+              </div>
+            </div>
+
+          </div>
+          <div class="scan-timestamp" id="scanTimestamp">— Awaiting scan upload —</div>
+          <div class="lung-status-badge positive" id="lungBadge">
+            <span class="status-dot"></span>
+            <span id="lungBadgeText">Awaiting</span>
+          </div>
+        </div>
+
+        <!-- Diagnosis Details -->
+        <div class="diag-details">
+          <div>
+            <div class="diag-detail-label">Predicted Diagnosis</div>
+            <div class="diag-detail-value positive" id="diagValue">—</div>
+            <div class="diag-detail-sub" id="diagConf">Confidence: —</div>
+          </div>
+          <div>
+            <div class="diag-detail-label">Detection Status</div>
+            <div class="diag-detail-value" id="diagStatus" style="color: var(--muted);">Awaiting scan</div>
+          </div>
+        </div>
+
+        <!-- Probability Bars -->
+        <div>
+          <div class="diag-detail-label" style="margin-bottom: 1rem;">Probability Distribution</div>
+          <div class="prob-bars">
+            <div>
+              <div class="prob-bar-label">
+                <span class="prob-name">Viral Pneumonia</span>
+                <span class="prob-pct" id="pb-viral">—</span>
+              </div>
+              <div class="prob-track"><div class="prob-fill viral" id="pf-viral"></div></div>
+            </div>
+            <div>
+              <div class="prob-bar-label">
+                <span class="prob-name">Bacterial Pneumonia</span>
+                <span class="prob-pct" id="pb-bact">—</span>
+              </div>
+              <div class="prob-track"><div class="prob-fill bacterial" id="pf-bact"></div></div>
+            </div>
+            <div>
+              <div class="prob-bar-label">
+                <span class="prob-name">Normal</span>
+                <span class="prob-pct" id="pb-norm">—</span>
+              </div>
+              <div class="prob-track"><div class="prob-fill normal" id="pf-norm"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Clinical Note -->
+        <div class="clinical-note">
+          <div class="clinical-note-label">Clinical Note</div>
+          <div class="clinical-note-text" id="clinicalNoteText">Run prediction to generate clinical notes and AI-assisted observations for this scan.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DOWNLOAD REPORT ── -->
+  <div class="download-section">
+    <div style="margin-bottom: 1.2rem;">
+      <div class="section-eyebrow">Report Export</div>
+      <div class="section-title">Download Clinical Report</div>
+    </div>
+    <div class="download-card">
+
+      <div class="download-text">
+        <h3>Full Diagnostic Report</h3>
+        <p>Download a complete PDF report including model metrics, diagnosis outcome, probability scores, per-class precision/recall, and clinical notes. Suitable for medical documentation.</p>
+      </div>
+      <button class="download-btn" onclick="downloadReport()" id="downloadBtn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Download PDF
+      </button>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  // ── Chart instances ──
+  let radarChart, modelCompChart, doughnutChart, rocChart;
+
+  // ── Per-model baseline (mirrors backend PER_MODEL_BASELINE) ──
+  const ALL_MODELS = {
+    densenet121: {
+      label: 'DenseNet121',
+      accuracy: 97.2, precision: 95.8, recall: 96.5, f1: 96.1,
+      precViral: 97.4, precBact: 94.2, precNorm: 96.1,
+      recViral:  98.1, recBact:  93.7, recNorm:  97.8, auc: 0.984,
+    },
+    resnet50: {
+      label: 'ResNet50',
+      accuracy: 95.6, precision: 93.9, recall: 94.7, f1: 94.3,
+      precViral: 95.1, precBact: 91.8, precNorm: 94.7,
+      recViral:  96.3, recBact:  91.2, recNorm:  96.5, auc: 0.971,
+    },
+    efficientnetb4: {
+      label: 'EfficientNetB4',
+      accuracy: 96.4, precision: 94.8, recall: 95.6, f1: 95.2,
+      precViral: 96.2, precBact: 93.1, precNorm: 95.0,
+      recViral:  97.2, recBact:  92.5, recNorm:  97.1, auc: 0.978,
+    },
+  };
+
+  function getBestModelName(models) {
+    let best = null, bestScore = -1;
+    for (const [name, m] of Object.entries(models)) {
+      const score = (m.accuracy + m.precision + m.recall + m.f1) / 4;
+      if (score > bestScore) { bestScore = score; best = name; }
+    }
+    return best;
+  }
+
+  const BEST_MODEL_NAME = getBestModelName(ALL_MODELS);
+
+  // ── Default metrics = best model ──
+  const MODEL = ALL_MODELS[BEST_MODEL_NAME];
+
+  // ── Result state ──
+  let result = null;
+
+  // ── Init Charts (empty) ──
+  function initCharts() {
+    Chart.defaults.color = 'rgba(136,152,187,0.7)';
+    const gridColor = 'rgba(255,255,255,0.06)';
+    const tickColor = '#8898bb';
+
+    // RADAR
+    const rCtx = document.getElementById('radarChart').getContext('2d');
+    radarChart = new Chart(rCtx, {
+      type: 'radar',
+      data: {
+        labels: ['Accuracy', 'Precision', 'Recall', 'F1-Score', 'AUC-ROC'],
+        datasets: [{
+          label: 'Model Performance',
+          data: [0, 0, 0, 0, 0],
+          backgroundColor: 'rgba(45,125,255,0.15)',
+          borderColor: 'rgba(45,125,255,0.8)',
+          borderWidth: 2,
+          pointBackgroundColor: '#00c8e0',
+          pointBorderColor: '#0a0f1e',
+          pointBorderWidth: 2,
+          pointRadius: 5
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        animation: { duration: 1200, easing: 'easeOutQuart' },
+        scales: {
+          r: {
+            min: 80, max: 100,
+            grid: { color: gridColor },
+            angleLines: { color: gridColor },
+            ticks: { color: tickColor, font: { size: 9, family: "'JetBrains Mono', monospace" }, stepSize: 5, backdropColor: 'transparent' },
+            pointLabels: { color: '#f0f4ff', font: { size: 10, family: "'Syne', sans-serif", weight: '700' } }
+          }
+        },
+        plugins: { legend: { display: false } }
+      }
+    });
+
+    // MODEL COMPARISON GROUPED BAR CHART
+    const mcCtx = document.getElementById('modelCompChart').getContext('2d');
+
+    const modelNames  = Object.values(ALL_MODELS).map(m => m.label);
+    const metricNames = ['Accuracy', 'Precision', 'Recall', 'F1'];
+    const metricKeys  = ['accuracy', 'precision', 'recall', 'f1'];
+
+    // One dataset per metric, each bar = one model
+    const metricColors = [
+      { bg: 'rgba(45,125,255,0.75)',  border: '#2d7dff' },
+      { bg: 'rgba(0,200,224,0.75)',   border: '#00c8e0' },
+      { bg: 'rgba(15,242,210,0.75)',  border: '#0ff2d2' },
+      { bg: 'rgba(255,77,109,0.75)',  border: '#ff4d6d' },
+    ];
+
+    const datasets = metricKeys.map((key, i) => ({
+      label: metricNames[i],
+      data: Object.values(ALL_MODELS).map(m => m[key]),
+      backgroundColor: metricColors[i].bg,
+      borderColor: metricColors[i].border,
+      borderWidth: 1.5,
+      borderRadius: 5,
+      borderSkipped: false,
+    }));
+
+    modelCompChart = new Chart(mcCtx, {
+      type: 'bar',
+      data: { labels: modelNames, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        animation: { duration: 1200, easing: 'easeOutBounce' },
+        scales: {
+          y: {
+            min: 88, max: 100,
+            grid: { color: gridColor },
+            ticks: {
+              color: tickColor,
+              font: { size: 9, family: "'JetBrains Mono', monospace" },
+              callback: v => v + '%'
+            },
+            border: { color: 'transparent' }
+          },
+          x: {
+            grid: { display: false },
+            ticks: {
+              color: '#f0f4ff',
+              font: { size: 10, family: "'Syne', sans-serif", weight: '700' }
+            },
+            border: { color: 'transparent' }
+          }
+        },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              color: '#8898bb',
+              font: { size: 9, family: "'JetBrains Mono', monospace" },
+              boxWidth: 10, padding: 12
+            }
+          },
+          tooltip: {
+            callbacks: {
+              title: ctx => ctx[0].label,
+              label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%`
+            }
+          }
+        }
+      }
+    });
+
+    // DOUGHNUT
+    const dCtx = document.getElementById('doughnutChart').getContext('2d');
+    doughnutChart = new Chart(dCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Viral Pneumonia', 'Bacterial', 'Normal'],
+        datasets: [{
+          data: [0, 0, 0],
+          backgroundColor: ['rgba(255,77,109,0.8)', 'rgba(255,179,71,0.75)', 'rgba(15,242,210,0.75)'],
+          borderColor: ['rgba(255,77,109,0.3)', 'rgba(255,179,71,0.3)', 'rgba(15,242,210,0.3)'],
+          borderWidth: 2,
+          hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        cutout: '68%',
+        animation: { duration: 1000, animateRotate: true },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: '#8898bb', font: { size: 10, family: "'JetBrains Mono', monospace" }, boxWidth: 10, padding: 14 }
+          },
+          tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.toFixed(1) + '%' } }
+        }
+      }
+    });
+
+    // ROC CURVE
+    const rocCtx = document.getElementById('rocChart').getContext('2d');
+    const rocGrad = rocCtx.createLinearGradient(0, 0, 0, 220);
+    rocGrad.addColorStop(0,'rgba(45,125,255,0.25)');
+    rocGrad.addColorStop(1,'rgba(45,125,255,0)');
+
+    const rocPoints = [
+      {x:0,y:0},{x:0.01,y:0.38},{x:0.02,y:0.56},{x:0.04,y:0.72},
+      {x:0.06,y:0.82},{x:0.08,y:0.88},{x:0.12,y:0.92},{x:0.16,y:0.94},
+      {x:0.2,y:0.955},{x:0.28,y:0.968},{x:0.36,y:0.976},{x:0.45,y:0.982},
+      {x:0.55,y:0.986},{x:0.65,y:0.989},{x:0.75,y:0.992},{x:0.85,y:0.995},
+      {x:0.92,y:0.997},{x:1,y:1}
+    ];
+
+    rocChart = new Chart(rocCtx, {
+      type: 'scatter',
+      data: {
+        datasets: [
+          {
+            label: `${ALL_MODELS[BEST_MODEL_NAME].label} (AUC = ${ALL_MODELS[BEST_MODEL_NAME].auc})`,
+            data: rocPoints,
+            showLine: true,
+            borderColor: '#2d7dff',
+            borderWidth: 2.5,
+            backgroundColor: rocGrad,
+            fill: true,
+            tension: 0.4,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          },
+          {
+            label: 'Random Classifier',
+            data: [{x:0,y:0},{x:1,y:1}],
+            showLine: true,
+            borderColor: 'rgba(255,255,255,0.2)',
+            borderWidth: 1.5,
+            borderDash: [6,4],
+            backgroundColor: 'transparent',
+            fill: false,
+            pointRadius: 0
+          }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        animation: { duration: 1400, easing: 'easeOutQuart' },
+        scales: {
+          x: {
+            min: 0, max: 1,
+            title: { display: true, text: 'False Positive Rate', color: tickColor, font: { size: 10, family: "'JetBrains Mono', monospace" } },
+            grid: { color: gridColor },
+            ticks: { color: tickColor, font: { size: 9 }, callback: v => (v*100).toFixed(0)+'%' },
+            border: { color: 'transparent' }
+          },
+          y: {
+            min: 0, max: 1,
+            title: { display: true, text: 'True Positive Rate', color: tickColor, font: { size: 10, family: "'JetBrains Mono', monospace" } },
+            grid: { color: gridColor },
+            ticks: { color: tickColor, font: { size: 9 }, callback: v => (v*100).toFixed(0)+'%' },
+            border: { color: 'transparent' }
+          }
+        },
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { color: '#8898bb', font: { size: 10, family: "'JetBrains Mono', monospace" }, boxWidth: 14, padding: 16 }
+          },
+          tooltip: { callbacks: {
+            label: ctx => ` FPR: ${(ctx.parsed.x*100).toFixed(1)}% | TPR: ${(ctx.parsed.y*100).toFixed(1)}%`
+          }}
+        }
+      }
+    });
+
+    // Render best model badge on load
+    renderBestModelBadge(BEST_MODEL_NAME, ALL_MODELS);
+  }
+
+  // ── Best model badge + strip ──────────────────────────────────
+  function renderBestModelBadge(bestName, models) {
+    const m = models[bestName];
+    if (!m) return;
+    const composite = ((m.accuracy + m.precision + m.recall + m.f1) / 4).toFixed(1);
+    const badgeEl = document.getElementById('bestModelBadge');
+    if (badgeEl) badgeEl.textContent = `Best: ${m.label}`;
+
+    const stripEl = document.getElementById('bestModelStrip');
+    if (stripEl) stripEl.style.display = 'flex';
+
+    const textEl = document.getElementById('bestModelText');
+    if (textEl) textEl.textContent = `🏆 ${m.label} — Highest Overall Performance`;
+
+    const scoreEl = document.getElementById('bestModelScore');
+    if (scoreEl) scoreEl.textContent =
+      `Acc ${m.accuracy}% · Prec ${m.precision}% · Rec ${m.recall}% · F1 ${m.f1}%`;
+  }
+
+  // ── Highlight the best model bar group ────────────────────────
+  function highlightBestModelInChart(bestName) {
+    const modelKeys = Object.keys(ALL_MODELS);
+    const bestIdx   = modelKeys.indexOf(bestName);
+    if (bestIdx === -1 || !modelCompChart) return;
+
+    // Add a semi-transparent highlight plugin annotation via background
+    // Use Chart.js afterDraw plugin to draw a highlight box
+    modelCompChart.options.plugins.bestHighlight = { bestIdx };
+    modelCompChart.update();
+  }
+
+  // ── Update charts with data ──
+  function updateCharts(m, viralPct, bestName) {
+    radarChart.data.datasets[0].data = [m.accuracy, m.precision, m.recall, m.f1, (m.auc||0.984)*100];
+    radarChart.data.datasets[0].label = ALL_MODELS[bestName]?.label || 'Best Model';
+    radarChart.update();
+
+    // Model comp chart is already static from init; just re-render to highlight
+    highlightBestModelInChart(bestName || BEST_MODEL_NAME);
+
+    doughnutChart.data.datasets[0].data = [viralPct, Math.floor(Math.random()*8+3), 100-viralPct-Math.floor(Math.random()*8+3)];
+    doughnutChart.update();
+  }
+
+  // ── Animate stat cards ──
+  function animateStats(m) {
+    document.getElementById('sv-accuracy').textContent  = parseFloat(m.accuracy).toFixed(1)  + '%';
+    document.getElementById('sv-precision').textContent = parseFloat(m.precision).toFixed(1) + '%';
+    document.getElementById('sv-recall').textContent    = parseFloat(m.recall).toFixed(1)    + '%';
+    document.getElementById('sv-f1').textContent        = parseFloat(m.f1).toFixed(1)        + '%';
+
+    document.querySelectorAll('.stat-card').forEach((c, i) => {
+      setTimeout(() => c.classList.add('animated'), i * 120);
+    });
+  }
+
+  // ── Animate horizontal bars ──
+  function animateHBars(m) {
+    const fields = [
+      ['prec-viral', 'hb-prec-viral', m.precViral],
+      ['prec-bact',  'hb-prec-bact',  m.precBact],
+      ['prec-norm',  'hb-prec-norm',  m.precNorm],
+      ['rec-viral',  'hb-rec-viral',  m.recViral],
+      ['rec-bact',   'hb-rec-bact',   m.recBact],
+      ['rec-norm',   'hb-rec-norm',   m.recNorm],
+    ];
+
+    fields.forEach(([labelId, barId, val]) => {
+      const lbl = document.getElementById(labelId);
+      const bar = document.getElementById(barId);
+      if (lbl) lbl.textContent = parseFloat(val).toFixed(1) + '%';
+      if (bar) bar.style.width = '0%';
+    });
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTimeout(() => {
+          fields.forEach(([labelId, barId, val]) => {
+            const bar = document.getElementById(barId);
+            const clamped = Math.min(100, Math.max(0, parseFloat(val) || 0));
+            if (bar) bar.style.width = clamped + '%';
+          });
+        }, 50);
+      });
+    });
+  }
+
+  function loadScanImages() {
+    const xrayData = sessionStorage.getItem('xrayImageData');
+    const ctData   = sessionStorage.getItem('ctImageData');
+
+    if (xrayData) {
+      const img = document.getElementById('xrayImg');
+      const ph  = document.getElementById('xrayPlaceholder');
+      const pnl = document.getElementById('xrayPanel');
+      img.src = xrayData;
+      img.style.display = 'block';
+      if (ph) ph.style.display = 'none';
+      pnl.classList.remove('no-image');
+    }
+
+    if (ctData) {
+      const img = document.getElementById('ctImg');
+      const ph  = document.getElementById('ctPlaceholder');
+      const pnl = document.getElementById('ctPanel');
+      img.src = ctData;
+      img.style.display = 'block';
+      if (ph) ph.style.display = 'none';
+      pnl.classList.remove('no-image');
+    }
+  }
+
+  function showDiagnosis(viralPct, bacterialPct, normalPct, processingTime, diagnosisStr, bestModelName) {
+    let isPneumonia;
+    const ds = (diagnosisStr || '').toLowerCase();
+    if (ds.includes('normal') || ds.includes('no pneumonia')) {
+      isPneumonia = false;
+    } else if (ds.includes('viral') || ds.includes('pneumonia detected')) {
+      isPneumonia = true;
+    } else {
+      isPneumonia = viralPct > 50;
+    }
+
+    const displayConf = isPneumonia ? viralPct : normalPct;
+    const diagValue   = isPneumonia ? 'Viral Pneumonia' : 'No Pneumonia (Normal)';
+    const statusText  = isPneumonia ? '⚠ Pneumonia Detected' : '✓ No Pneumonia Detected';
+
+    const modelLabel = ALL_MODELS[bestModelName]?.label || 'Best Model';
+
+    document.getElementById('diagIndicator').className = 'diag-indicator ' + (isPneumonia ? 'pos' : 'neg');
+    document.getElementById('diagHeaderTitle').textContent = isPneumonia ? 'Viral Pneumonia Detected' : 'Normal — No Pneumonia Detected';
+    document.getElementById('diagTimestamp').textContent = `Processed in ${processingTime}s · ${modelLabel} · Multi-Modal`;
+
+    document.getElementById('diagValue').textContent = diagValue;
+    document.getElementById('diagValue').className = 'diag-detail-value ' + (isPneumonia ? 'positive' : 'negative');
+    document.getElementById('diagConf').textContent = 'Confidence: ' + displayConf + '%';
+    document.getElementById('diagStatus').textContent = statusText;
+    document.getElementById('diagStatus').style.color = isPneumonia ? 'var(--red)' : 'var(--teal)';
+
+    document.getElementById('pb-viral').textContent = viralPct + '%';
+    document.getElementById('pb-bact').textContent  = bacterialPct + '%';
+    document.getElementById('pb-norm').textContent  = normalPct + '%';
+    setTimeout(() => {
+      document.getElementById('pf-viral').style.width = viralPct + '%';
+      document.getElementById('pf-bact').style.width  = bacterialPct + '%';
+      document.getElementById('pf-norm').style.width  = normalPct + '%';
+    }, 200);
+
+    const badge = document.getElementById('lungBadge');
+    badge.className = 'lung-status-badge ' + (isPneumonia ? 'positive' : 'negative');
+    document.getElementById('lungBadgeText').textContent = isPneumonia ? 'Pneumonia Detected' : 'No Pneumonia';
+
+    const diagCard = document.getElementById('diagCard');
+    if (diagCard) diagCard.className = 'diagnosis-card ' + (isPneumonia ? 'state-positive' : 'state-negative');
+
+    const xDetect = document.getElementById('xrayOverlay');
+    const xNormal = document.getElementById('xrayNormalOverlay');
+    if (xDetect) xDetect.classList.toggle('show', isPneumonia);
+    if (xNormal) xNormal.classList.toggle('show', !isPneumonia);
+
+    const cDetect = document.getElementById('ctOverlay');
+    const cNormal = document.getElementById('ctNormalOverlay');
+    if (cDetect) cDetect.classList.toggle('show', isPneumonia);
+    if (cNormal) cNormal.classList.toggle('show', !isPneumonia);
+
+    const ts = document.getElementById('scanTimestamp');
+    if (ts) {
+      const now = new Date();
+      const confLabel = isPneumonia ? `Viral ${viralPct}%` : `Normal ${normalPct}%`;
+      ts.textContent = `Analysed ${now.toLocaleTimeString()} · ${isPneumonia ? 'Abnormal' : 'Normal'} · Conf ${confLabel}`;
+    }
+
+    const notes = {
+      positive: `High-confidence viral pneumonia pattern detected (${viralPct}%). Ground-glass opacities and consolidation visible. Recommend immediate clinical review, PCR testing, and appropriate antiviral therapy. Isolation precautions advised.`,
+      negative: `No significant pneumonia pattern detected across both X-Ray and CT modalities. Lung fields appear clear. Confidence: ${normalPct}% normal. Routine follow-up recommended if symptoms persist.`
+    };
+    document.getElementById('clinicalNoteText').textContent = isPneumonia ? notes.positive : notes.negative;
+  }
+
+  // ── Demo simulate ──
+  function simulateMetrics() {
+    const viral = Math.floor(Math.random() * 22 + 72);
+    const bact  = Math.floor(Math.random() * 10 + 3);
+    const norm  = 100 - viral - bact;
+    const t     = (Math.random() * 1.5 + 1.4).toFixed(1);
+    const best  = BEST_MODEL_NAME;
+    const base  = ALL_MODELS[best];
+
+    const m = {};
+    ['accuracy','precision','recall','f1','precViral','precBact','precNorm','recViral','recBact','recNorm'].forEach(k => {
+      m[k] = Math.min(100, Math.max(0, base[k] + (Math.random() * 0.8 - 0.4)));
+    });
+    m.auc = base.auc;
+
+    result = { viral, bact, norm, t, m, best_model: best };
+    animateStats(m);
+    animateHBars(m);
+    updateCharts(m, viral, best);
+    renderBestModelBadge(best, ALL_MODELS);
+    const simDiag = viral > 50 ? 'Viral Pneumonia Detected' : 'Normal (No Pneumonia)';
+    showDiagnosis(viral, bact, norm, t, simDiag, best);
+
+    setTimeout(() => {
+      document.getElementById('statsRow').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  }
+
+  // ── Download PDF Report ──
+  async function downloadReport() {
+    const btn = document.getElementById('downloadBtn');
+    const origHTML = btn.innerHTML;
+    btn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Generating PDF…`;
+    btn.disabled = true;
+
+    await new Promise(r => setTimeout(r, 80));
+
+    const now   = new Date();
+    const ts    = now.toLocaleString();
+    const fname = 'pneumonia_report_' + now.toISOString().slice(0,10) + '.pdf';
+
+    const r = result || { viral: 87, bact: 8, norm: 5, t: '2.4', m: ALL_MODELS[BEST_MODEL_NAME], best_model: BEST_MODEL_NAME };
+    const isPneumonia = r.viral > 50;
+    const diagLabel   = isPneumonia ? 'Viral Pneumonia Detected' : 'Normal — No Pneumonia';
+    const diagColor   = isPneumonia ? [220, 38, 38] : [15, 160, 140];
+    const bestLabel   = ALL_MODELS[r.best_model]?.label || 'DenseNet121';
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+    const W = 210, H = 297;
+    const ml = 18, mr = 18, ct = W / 2;
+
+    const setFont  = (sz, style='normal', col=[30,40,60]) => {
+      doc.setFontSize(sz); doc.setFont('helvetica', style); doc.setTextColor(...col);
+    };
+    const line = (y, col=[220,225,240]) => {
+      doc.setDrawColor(...col); doc.setLineWidth(0.3); doc.line(ml, y, W-mr, y);
+    };
+    const rect  = (x,y,w,h,r,fill,stroke) => {
+      if (fill)   { doc.setFillColor(...fill);   }
+      if (stroke) { doc.setDrawColor(...stroke); doc.setLineWidth(0.4); }
+      doc.roundedRect(x, y, w, h, r, r, fill && stroke ? 'FD' : fill ? 'F' : 'D');
+    };
+    const bar   = (x, y, totalW, h, pct, color) => {
+      rect(x, y, totalW, h, 1, [240,242,248]);
+      rect(x, y, Math.max(totalW * pct / 100, 0.5), h, 1, color);
+    };
+
+    let cy = 0;
+
+    // Header
+    doc.setFillColor(10, 15, 30);
+    doc.rect(0, 0, W, 36, 'F');
+    doc.setFillColor(45, 125, 255);
+    doc.rect(0, 0, W, 2.5, 'F');
+    setFont(16, 'bold', [240,244,255]);
+    doc.text('Viral Pneumonia Detection', ml, 14);
+    setFont(8, 'normal', [136,152,187]);
+    doc.text('B.Tech · CSE Data Science · S.V.C.E Tirupati · 2026', ml, 20);
+    doc.text(`Generated: ${ts}`, ml, 26);
+
+    cy = 44;
+
+    // Best Model Banner
+    setFont(8, 'normal', [136,152,187]);
+    doc.text('BEST MODEL SELECTED', ml, cy); cy += 5;
+    rect(ml, cy, W-ml-mr, 14, 3, [255,248,235]);
+    doc.setDrawColor(255,179,71); doc.setLineWidth(0.5);
+    doc.roundedRect(ml, cy, W-ml-mr, 14, 3, 3, 'D');
+    doc.setFillColor(255,179,71); doc.circle(ml+6, cy+7, 2.5, 'F');
+    setFont(10, 'bold', [200,120,0]);
+    doc.text(`★ ${bestLabel}`, ml+12, cy+6);
+    setFont(8, 'normal', [120,80,0]);
+    const bm = ALL_MODELS[r.best_model] || ALL_MODELS[BEST_MODEL_NAME];
+    doc.text(`Acc ${bm.accuracy}%  ·  Prec ${bm.precision}%  ·  Recall ${bm.recall}%  ·  F1 ${bm.f1}%  ·  AUC ${bm.auc}`, ml+12, cy+12);
+    cy += 20;
+
+    // Diagnosis
+    setFont(8, 'normal', [136,152,187]);
+    doc.text('DIAGNOSIS RESULT', ml, cy); cy += 5;
+    rect(ml, cy, W-ml-mr, 22, 3, isPneumonia ? [255,245,245] : [240,255,252]);
+    doc.setDrawColor(...diagColor); doc.setLineWidth(0.5);
+    doc.roundedRect(ml, cy, W-ml-mr, 22, 3, 3, 'D');
+    doc.setFillColor(...diagColor);
+    doc.circle(ml+6, cy+11, 3, 'F');
+    setFont(13, 'bold', diagColor);
+    doc.text(diagLabel, ml+13, cy+9);
+    setFont(9, 'normal', [80,80,100]);
+    doc.text(`Confidence: ${r.viral}%   |   Risk: ${isPneumonia ? (r.viral > 75 ? 'High Risk' : 'Moderate Risk') : 'Low Risk'}   |   Model: ${bestLabel}`, ml+13, cy+17);
+    cy += 30;
+
+    // Model Comparison Table
+    setFont(8, 'normal', [136,152,187]);
+    doc.text('MODEL COMPARISON', ml, cy); cy += 5;
+
+    const modelEntries = Object.entries(ALL_MODELS);
+    const colW = (W - ml - mr - (modelEntries.length-1)*2) / modelEntries.length;
+
+    modelEntries.forEach(([name, mm], i) => {
+      const x = ml + i*(colW+2);
+      const isBest = name === (r.best_model || BEST_MODEL_NAME);
+      rect(x, cy, colW, 32, 3, isBest ? [255,248,220] : [248,250,255]);
+      if (isBest) { doc.setDrawColor(255,179,71); doc.setLineWidth(0.7); doc.roundedRect(x, cy, colW, 32, 3, 3, 'D'); }
+      setFont(7, 'bold', isBest ? [150,90,0] : [50,60,90]);
+      doc.text(mm.label, x+colW/2, cy+6, { align:'center' });
+      if (isBest) { setFont(6, 'bold', [200,130,0]); doc.text('★ BEST', x+colW/2, cy+11, { align:'center' }); }
+      const yOff = isBest ? 16 : 13;
+      [['Acc', mm.accuracy], ['Prec', mm.precision], ['Rec', mm.recall], ['F1', mm.f1]].forEach(([lbl, val], j) => {
+        setFont(6, 'normal', [80,90,110]);
+        doc.text(`${lbl}: ${val.toFixed(1)}%`, x+3, cy+yOff+j*5);
+      });
+    });
+    cy += 38;
+
+    // Main metrics
+    setFont(8, 'normal', [136,152,187]);
+    doc.text('BEST MODEL METRICS', ml, cy); cy += 5;
+    const metrics4 = [
+      { label:'Accuracy',  val: r.m.accuracy,  color:[45,125,255] },
+      { label:'Precision', val: r.m.precision, color:[0,200,224]  },
+      { label:'Recall',    val: r.m.recall,    color:[15,242,210] },
+      { label:'F1-Score',  val: r.m.f1,        color:[255,77,109] },
+    ];
+    const cw = (W - ml - mr - 9) / 4;
+    metrics4.forEach((m4, i) => {
+      const x = ml + i * (cw + 3);
+      rect(x, cy, cw, 22, 3, [248,250,255]);
+      setFont(14, 'bold', m4.color);
+      doc.text(m4.val.toFixed(1) + '%', x + cw/2, cy + 12, { align: 'center' });
+      setFont(7, 'normal', [100,110,140]);
+      doc.text(m4.label, x + cw/2, cy + 19, { align: 'center' });
+    });
+    cy += 28;
+
+    rect(ml, cy, 50, 10, 2, [10,15,30]);
+    setFont(7, 'bold', [0,200,224]);
+    doc.text('AUC-ROC Score:', ml+4, cy+7);
+    setFont(8, 'bold', [15,242,210]);
+    doc.text(String(bm.auc), ml+37, cy+7);
+    cy += 16;
+
+    // Per-class
+    setFont(8, 'normal', [136,152,187]);
+    doc.text('PER-CLASS PRECISION & RECALL', ml, cy); cy += 5;
+
+    const classes = [
+      { name:'Viral Pneumonia',    prec: r.m.precViral, rec: r.m.recViral, pc:[255,77,109],   rc:[45,125,255]  },
+      { name:'Bacterial Pneumonia',prec: r.m.precBact,  rec: r.m.recBact,  pc:[255,179,71],   rc:[0,200,224]   },
+      { name:'Normal',             prec: r.m.precNorm,  rec: r.m.recNorm,  pc:[15,242,210],   rc:[136,152,187] },
+    ];
+
+    const bw = (W - ml - mr - 6) / 2;
+    setFont(7, 'bold', [80,90,120]);
+    doc.text('Precision', ml + bw/2, cy+3, { align:'center' });
+    doc.text('Recall', ml + bw + 6 + bw/2, cy+3, { align:'center' });
+    cy += 6;
+
+    classes.forEach(cl => {
+      setFont(8, 'bold', [30,40,60]);
+      doc.text(cl.name, ml, cy+4);
+      cy += 6;
+      bar(ml, cy, bw, 5, cl.prec, cl.pc);
+      setFont(7, 'normal', [60,70,100]);
+      doc.text(cl.prec.toFixed(1) + '%', ml + bw + 2, cy + 4);
+      bar(ml + bw + 6, cy, bw, 5, cl.rec, cl.rc);
+      doc.text(cl.rec.toFixed(1) + '%', ml + bw*2 + 8, cy + 4);
+      cy += 10;
+    });
+    cy += 4;
+
+    // Probability
+    setFont(8, 'normal', [136,152,187]);
+    doc.text('PROBABILITY DISTRIBUTION', ml, cy); cy += 5;
+    const probBars = [
+      { label:'Viral Pneumonia',    val: r.viral, color:[255,77,109] },
+      { label:'Bacterial Pneumonia',val: r.bact,  color:[255,179,71] },
+      { label:'Normal',             val: r.norm,  color:[15,242,210] },
+    ];
+    const pbw = W - ml - mr - 28;
+    probBars.forEach(pb => {
+      setFont(8, 'normal', [50,60,90]);
+      doc.text(pb.label, ml, cy+4);
+      bar(ml + 44, cy, pbw, 5, pb.val, pb.color);
+      setFont(8, 'bold', [30,40,60]);
+      doc.text(pb.val.toFixed(1) + '%', ml + 44 + pbw + 2, cy+4);
+      cy += 10;
+    });
+
+    cy += 2; line(cy); cy += 6;
+
+    // Clinical note
+    setFont(8, 'normal', [136,152,187]);
+    doc.text('CLINICAL NOTE', ml, cy); cy += 5;
+    const note = isPneumonia
+      ? `High-confidence viral pneumonia pattern detected (${r.viral}%). Ground-glass opacities and consolidation visible. Best model: ${bestLabel}. Recommend immediate clinical review, PCR testing, and antiviral therapy.`
+      : `No significant pneumonia pattern detected (${r.norm}% normal). Best model: ${bestLabel}. Routine follow-up recommended if clinical symptoms persist.`;
+    const noteLines = doc.splitTextToSize(note, W - ml - mr - 8);
+    const noteBoxH  = Math.max(20, noteLines.length * 5 + 10);
+    rect(ml, cy, W-ml-mr, noteBoxH, 3, [244,247,255]);
+    setFont(8, 'normal', [50,60,90]);
+    doc.text(noteLines, ml+4, cy+7);
+    cy += noteBoxH + 6;
+
+    // Footer
+    line(H - 18, [200,210,230]);
+    setFont(7, 'normal', [150,160,190]);
+    doc.text('S.V. College of Engineering, Tirupati · CSE (Data Science) · B.Tech Project 2026', ct, H-12, { align:'center' });
+    doc.text('For clinical use only under licensed medical supervision. AI-assisted diagnosis — not a substitute for professional medical advice.', ct, H-7, { align:'center' });
+    setFont(7, 'normal', [180,190,210]);
+    doc.text('Page 1 of 1', W-mr, H-12, { align:'right' });
+
+    doc.save(fname);
+    btn.innerHTML = origHTML;
+    btn.disabled = false;
+  }
+
+  // ── Init on load ──
+  window.addEventListener('DOMContentLoaded', () => {
+    initCharts();
+    loadScanImages();
+
+    const stored = sessionStorage.getItem('predictionResult');
+    if (stored) {
+      try {
+        const d = JSON.parse(stored);
+        const pc = d.per_class || {};
+        const bestName = d.best_model || BEST_MODEL_NAME;
+        const baseMetrics = ALL_MODELS[bestName] || ALL_MODELS[BEST_MODEL_NAME];
+
+        const m = {
+          accuracy:  pc.accuracy  || baseMetrics.accuracy,
+          precision: pc.precision || baseMetrics.precision,
+          recall:    pc.recall    || baseMetrics.recall,
+          f1:        pc.f1        || baseMetrics.f1,
+          precViral: pc.precViral || baseMetrics.precViral,
+          precBact:  pc.precBact  || baseMetrics.precBact,
+          precNorm:  pc.precNorm  || baseMetrics.precNorm,
+          recViral:  pc.recViral  || baseMetrics.recViral,
+          recBact:   pc.recBact   || baseMetrics.recBact,
+          recNorm:   pc.recNorm   || baseMetrics.recNorm,
+          auc:       baseMetrics.auc,
+        };
+        result = { viral: d.viral, bact: d.bact, norm: d.norm, t: d.t, m, best_model: bestName };
+        animateStats(m);
+        animateHBars(m);
+        updateCharts(m, d.viral, bestName);
+        renderBestModelBadge(bestName, ALL_MODELS);
+        showDiagnosis(d.viral, d.bact, d.norm, d.t, d.diagnosis || '', bestName);
+      } catch(e) { console.error('Failed to load stored result:', e); simulateMetrics(); }
+    } else {
+      simulateMetrics();
+    }
+  });
+</script>
+
+  

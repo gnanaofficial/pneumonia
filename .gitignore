@@ -1,0 +1,51 @@
+# Environments
+venv/
+env/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Machine Learning Weights
+ml/weights/*.pth
+ml/weights/*.pt
+*.pth
+*.pt
+*.onnx
+*.h5
+*.hdf5
+dataset*/
+
+# Node & Frontend
+node_modules/
+dist/
+build/
+.npm
+Logs
+logs
+*.log
+npm-debug.log*
+
+# OS Files
+.DS_Store
+Thumbs.db
